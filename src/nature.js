@@ -1,4 +1,5 @@
 import { light } from "./quality";
+import { batchForest } from "./forestBatch";
 import { displays } from "./displays";
 import { beds, cherry, woodland, pondTrees } from "./botany";
 import * as T from "three";
@@ -545,13 +546,21 @@ export function nature(materials, wind) {
     }
   }
   const forest = woodland(materials, wind);
+  const trees = [...forest.children];
+  const updateForest = light ? batchForest(forest, trees) : null;
   const plantings = beds(groups, wind);
   const lastCamera = new T.Matrix4(),
     lastProjection = new T.Matrix4(),
     lastPlayer = new T.Vector2();
   let lastSeason = -1;
-  land.userData.update = (camera, player = camera.position) => {
+  land.userData.update = (
+    camera,
+    player = camera.position,
+    shadowFrustum = null,
+    captureAll = false,
+  ) => {
     if (
+      !captureAll &&
       lastSeason === wind.season.value &&
       lastCamera.equals(camera.matrixWorld) &&
       lastProjection.equals(camera.projectionMatrix) &&
@@ -566,7 +575,7 @@ export function nature(materials, wind) {
     const dx = player.x - camera.position.x,
       dz = player.z - camera.position.z;
     const distance = dx * dx + dz * dz;
-    for (const o of forest.children) {
+    for (const o of trees) {
       const d = o.position.distanceToSquared(camera.position);
       const x = o.position.x - camera.position.x,
         z = o.position.z - camera.position.z;
@@ -598,12 +607,13 @@ export function nature(materials, wind) {
         o.children[2].geometry =
           o.userData.blooms[detailDistance < 12 ** 2 ? 1 : 0];
     }
+    updateForest?.(camera, shadowFrustum, captureAll);
     plantings.userData.update(camera);
     canopy.userData.update(camera);
   };
   land.add(plantings, forest, pondTrees(materials, wind));
   land.add(meadow(r, wind));
-  for (const tree of forest.children)
+  for (const tree of trees)
     shade.push([
       tree.position.x,
       0.012,

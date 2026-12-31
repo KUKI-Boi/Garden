@@ -3,6 +3,18 @@ import * as T from "three";
 // Keep the original vertices, UVs, and smooth normals. Only skip intermediate
 // samples along curves when their projected sagitta is below a pixel.
 const coarse = new WeakMap();
+// All five scenery roots stay fixed in the world. Wind, growing plants, and
+// tree LODs modify shader uniforms or instance buffers, never these object
+// transforms. Cache matrices once instead of walking thousands of static
+// nodes on every main render and shadow pass.
+export function freezeSceneryTransforms(root) {
+  root.updateWorldMatrix(true, true);
+  root.traverse((object) => {
+    object.matrixAutoUpdate = false;
+    object.matrixWorldAutoUpdate = false;
+  });
+  root.updateMatrixWorld = () => {};
+}
 export function reducedGeometry(source) {
   return coarse.get(source) ?? source;
 }

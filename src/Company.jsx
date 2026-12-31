@@ -7,6 +7,8 @@ import { specimen } from './specimens'
 import { floorHeight } from './layout'
 import { axleHeight } from './session'
 import flowers from './data/flowers.json'
+import { batchActor } from './actorBatch'
+import { light } from './quality'
 
 export function poseFor(s, t) {
   const age = (Date.now() - (s.emote?.at || 0)) / 1000
@@ -18,17 +20,24 @@ export function poseFor(s, t) {
       ? Math.sin(Math.PI * T.MathUtils.clamp((Date.now() - s.planting) / 1250, 0, 1))
       : 0,
     wave:
-      s.emote?.kind === 'Wave' && age >= 0 && age < 2.15 ? Math.min(1, age * 5, (2.15 - age) * 5) : 0,
+      s.emote?.kind === 'Wave' && age >= 0 && age < 2.15
+        ? Math.min(1, age * 5, (2.15 - age) * 5)
+        : 0,
   }
 }
 export function useEquipment(user, ride, ids, design) {
   const onBike = design && (ride || design.place === 'basket')
-  const actor = useMemo(() => gardener(ride, user), [ride, user?.outfit, user?.crown])
+  const actor = useMemo(() => {
+    const model = gardener(ride, user)
+    if (light) model.updateBatch = batchActor(model.body)
+    return model
+  }, [ride, user?.outfit, user?.crown])
   const key = onBike ? '' : ids.join(',')
-  const bike = useMemo(
-    () => bicycle(onBike ? [] : ids, user?.outfit === '#f6ebd6' ? null : user?.outfit),
-    [key, user?.outfit],
-  )
+  const bike = useMemo(() => {
+    const model = bicycle(onBike ? [] : ids, user?.outfit === '#f6ebd6' ? null : user?.outfit)
+    if (light) model.updateBatch = batchActor(model.body)
+    return model
+  }, [key, user?.outfit])
   const recipe = JSON.stringify(design)
   const bunch = useMemo(() => (design ? bouquet(design) : null), [recipe])
   useEffect(() => () => disposeInstances(actor.body), [actor])
@@ -168,13 +177,14 @@ function Friend({ peer }) {
   const s = peer.state
   const [person, bike] = useEquipment(s.user, s.ride, s.basket, s.bouquet)
   const smoothed = useRef([...s.m])
-  useFrame(({ clock,camera,gl }, delta) => {
+  useFrame(({ clock, camera, gl }, delta) => {
     const data = peer.state
     const m = smoothed.current
     for (let i = 0; i < m.length; i++) {
       const diff = data.m[i] - m[i],
         angle = i === 2 || i === 6
-      m[i] += (angle ? Math.atan2(Math.sin(diff), Math.cos(diff)) : diff) * (1 - Math.exp(-delta * 14))
+      m[i] +=
+        (angle ? Math.atan2(Math.sin(diff), Math.cos(diff)) : diff) * (1 - Math.exp(-delta * 14))
     }
     const [x, z, yaw, speed, bx, bz, byaw, steer, lean, spin, crank, phase, support, front] = m
     const pose = poseFor(data, clock.elapsedTime),
@@ -186,11 +196,13 @@ function Friend({ peer }) {
       ride
         ? y + 0.073
         : floorHeight(x, z) +
-            (data.sit ? -0.682 : 0.008 - 0.389 * pose.plant - 0.077 * Math.sin(phase) ** 2 * stride),
+            (data.sit
+              ? -0.682
+              : 0.008 - 0.389 * pose.plant - 0.077 * Math.sin(phase) ** 2 * stride),
       z,
     )
     person.body.rotation.set(ride ? pitch : 0, yaw, lean, 'YXZ')
-    pose.distant=person.body.position.distanceTo(camera.position)>gl.domElement.height*.0055
+    pose.distant = person.body.position.distanceTo(camera.position) > gl.domElement.height * 0.0055
     person.animate(ride ? crank : phase, stride, steer, lean, support, pose)
     bike.body.position.set(bx, y + 0.003, bz)
     bike.body.rotation.set(pitch, byaw, lean, 'YXZ')
@@ -200,6 +212,8 @@ function Friend({ peer }) {
     bike.stand.visible = !ride
     bike.crank.rotation.x = crank
     bike.platforms.forEach((o) => (o.rotation.x = -crank))
+    person.updateBatch?.()
+    bike.updateBatch?.()
   })
   return (
     <>
@@ -219,7 +233,10 @@ function Sprout({ seed }) {
   useFrame(({ camera }) => {
     const v = T.MathUtils.smoothstep((Date.now() - seed.at) / 1000, 0, 1.6)
     root.current.scale.set(v ** 2, v, v ** 2)
-    sign.current.rotation.y = Math.atan2(camera.position.x - seed.x - 0.68, camera.position.z - seed.z)
+    sign.current.rotation.y = Math.atan2(
+      camera.position.x - seed.x - 0.68,
+      camera.position.z - seed.z,
+    )
   })
   return (
     <group ref={root} position={[seed.x, 0, seed.z]}>

@@ -686,6 +686,40 @@ function perennial(type, detail, variant) {
   return mesh.geometry();
 }
 
+let foliagePatterns;
+function leafPatternTexture() {
+  if (foliagePatterns) return foliagePatterns;
+  // Bake the UV-only vein and fibre equations at high sampling density.
+  // A filtered lookup replaces several trigonometric functions per pixel
+  // without altering the underlying botanical pattern.
+  const size = 512,
+    data = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      const u = (x + 0.5) / size,
+        v = (y + 0.5) / size,
+        i = (y * size + x) * 4;
+      data[i] = Math.round(
+        255 * (0.5 + 0.5 * cos(46 * (v - 0.34 * Math.abs(u - 0.5)))) ** 12,
+      );
+      data[i + 1] = Math.round(
+        255 * (0.5 + 0.5 * sin(116 * u + 2 * sin(v * 9))) ** 3,
+      );
+      data[i + 2] = Math.round(
+        255 * (0.5 + 0.5 * sin(87 * u + sin(v * 13) + sin(u * 23))),
+      );
+      data[i + 3] = Math.round(
+        255 * (0.5 + 0.5 * cos(24 * v + 6 * Math.abs(u - 0.5))),
+      );
+    }
+  foliagePatterns = new T.DataTexture(data, size, size);
+  foliagePatterns.minFilter = T.LinearFilter;
+  foliagePatterns.magFilter = T.LinearFilter;
+  foliagePatterns.generateMipmaps = false;
+  foliagePatterns.needsUpdate = true;
+  return foliagePatterns;
+}
+
 export function foliage(wind, kind = "border") {
   const mat = new T.MeshLambertMaterial({
     vertexColors: true,
@@ -694,6 +728,7 @@ export function foliage(wind, kind = "border") {
   mat.onBeforeCompile = (s) => {
     s.uniforms.gardenTime = wind;
     s.uniforms.season = wind.season ?? { value: 0 };
+    s.uniforms.foliagePatterns = { value: leafPatternTexture() };
     s.vertexShader =
       "uniform float season,gardenTime; varying vec2 bladeUV;\n" +
       s.vertexShader.replace(
@@ -736,7 +771,7 @@ export function foliage(wind, kind = "border") {
   `,
       );
     s.fragmentShader =
-      "varying vec2 bladeUV;\n" +
+      "varying vec2 bladeUV; uniform sampler2D foliagePatterns;\n" +
       s.fragmentShader.replace(
         "#include <opaque_fragment>",
         `
@@ -746,12 +781,24 @@ export function foliage(wind, kind = "border") {
    float green=smoothstep(0.,.05,diffuseColor.g-diffuseColor.r);
    if (fineDetail>0.){
    float rib=1.-smoothstep(0.,.023,abs(bladeUV.x-.5));
-   float vein=pow(.5+.5*cos(46.*(bladeUV.y-.34*abs(bladeUV.x-.5))),12.);
-
-     float striae=pow(.5+.5*sin(116.*bladeUV.x+2.*sin(bladeUV.y*9.)),3.);
-     fibre=sin(87.*bladeUV.x+sin(bladeUV.y*13.)+sin(bladeUV.x*23.));
+     vec4 pattern;
+     if(all(greaterThanEqual(bladeUV,vec2(0.)))&&all(lessThanEqual(bladeUV,vec2(1.)))){
+       pattern=texture2D(foliagePatterns,bladeUV);
+     }else{
+       // Long stems use unbounded length coordinates. Keep that pattern
+       // continuous rather than clamping it to the edge of the texture.
+       pattern=vec4(
+         pow(.5+.5*cos(46.*(bladeUV.y-.34*abs(bladeUV.x-.5))),12.),
+         pow(.5+.5*sin(116.*bladeUV.x+2.*sin(bladeUV.y*9.)),3.),
+         .5+.5*sin(87.*bladeUV.x+sin(bladeUV.y*13.)+sin(bladeUV.x*23.)),
+         .5+.5*cos(24.*bladeUV.y+6.*abs(bladeUV.x-.5))
+       );
+     }
+     float vein=pattern.r;
+     float striae=pattern.g;
+     fibre=pattern.b*2.-1.;
      lace=mix(.88+.12*striae+.09*vein,.86+.13*vein+.17*rib,green);
-     lobes=.5+.5*cos(24.*bladeUV.y+6.*abs(bladeUV.x-.5));
+     lobes=pattern.a;
    }
      float scatter=pow(1.-abs(dot(normal,normalize(vViewPosition))),2.);
      vec3 light=normalize(mat3(viewMatrix)*vec3(17.,14.,-15.));
@@ -800,6 +847,7 @@ export function beds(groups, wind) {
         mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
         mesh.count = 0;
         mesh.userData.resident = [];
+        mesh.userData.pending = [];
         root.add(mesh);
         return mesh;
       });
@@ -829,7 +877,8 @@ export function beds(groups, wind) {
     oldZ = 1e3,
     oldYaw = 1e3,
     oldLens = 0,
-    oldPitch = 0;
+    oldPitch = 0,
+    epoch = 0;
   root.userData.update = (camera) => {
     const { x, z } = camera.position,
       yaw = Math.atan2(
@@ -857,9 +906,10 @@ export function beds(groups, wind) {
     const margin = Math.hypot(1, scale),
       incline = Math.sqrt(Math.max(0, 1 - pitch * pitch));
     const visibleRadius = light ? 24 : 36;
+    epoch++;
     for (const { levels, cells } of sets) {
       for (const mesh of levels) {
-        mesh.count = 0;
+        mesh.userData.pending.length = 0;
         mesh.userData.firstChanged = Infinity;
         mesh.userData.lastChanged = -1;
       }
@@ -898,21 +948,46 @@ export function beds(groups, wind) {
                   ? 1
                   : 0;
           const mesh = levels[detail];
-          const slot = mesh.count;
-          if (mesh.userData.resident[slot] !== p) {
-            mesh.userData.resident[slot] = p;
-            mesh.setMatrixAt(slot, p.matrix);
-            mesh.setColorAt(slot, p.color);
-            mesh.userData.firstChanged = Math.min(
-              mesh.userData.firstChanged,
-              slot,
-            );
-            mesh.userData.lastChanged = slot;
+          p.seen = epoch;
+          p.targetMesh = mesh;
+          if (p.activeMesh !== mesh) mesh.userData.pending.push(p);
+        }
+      }
+      // Preserve each still-visible plant's buffer slot. Moving the camera
+      // only adds or removes the plants that actually cross a visibility/LOD
+      // boundary; it no longer shifts every later instance in the list.
+      function write(mesh, slot, p) {
+        mesh.setMatrixAt(slot, p.matrix);
+        mesh.setColorAt(slot, p.color);
+        const data = mesh.userData;
+        data.firstChanged = Math.min(data.firstChanged, slot);
+        data.lastChanged = Math.max(data.lastChanged, slot);
+      }
+      for (const mesh of levels) {
+        const resident = mesh.userData.resident;
+        let slot = 0;
+        while (slot < resident.length) {
+          const p = resident[slot];
+          if (p.seen === epoch && p.targetMesh === mesh) {
+            slot++;
+            continue;
           }
-          mesh.count++;
+          p.activeMesh = null;
+          const last = resident.pop();
+          if (slot < resident.length) {
+            resident[slot] = last;
+            write(mesh, slot, last);
+          }
         }
       }
       for (const mesh of levels) {
+        const resident = mesh.userData.resident;
+        for (const p of mesh.userData.pending) {
+          write(mesh, resident.length, p);
+          resident.push(p);
+          p.activeMesh = mesh;
+        }
+        mesh.count = resident.length;
         mesh.visible = mesh.count > 0;
         if (mesh.userData.lastChanged < 0) continue;
         const start = mesh.userData.firstChanged;

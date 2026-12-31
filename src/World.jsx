@@ -1,4 +1,4 @@
-import { staticDetails } from "./visibility";
+import { staticDetails, freezeSceneryTransforms } from "./visibility";
 import { light, touchDevice, mobilePixelRatio } from "./quality";
 export { preparePortrait } from "./portrait";
 export { Viewer } from "./Viewer";
@@ -10,6 +10,7 @@ import { contact } from "./nature";
 import { garden } from "./garden";
 import Optics from "./Optics";
 import { GardenSky, Sunbeams } from "./Atmosphere";
+import { installShadowCache } from "./shadowCache";
 import { Company, useEquipment, poseFor } from "./Company";
 import { PI, sin, cos, random, blade } from "./models";
 import flowers from "./data/flowers.json";
@@ -190,10 +191,11 @@ function World({
   }, [season, wind, g]);
   const scene = useMemo(() => garden(ground, wind), [ground, wind]),
     [person, bike] = useEquipment(user, ride, ids, bouquet);
-  const updateDetails = useMemo(
-    () => staticDetails([scene[0], scene[1], scene[3], scene[4]]),
-    [scene],
-  );
+  const updateDetails = useMemo(() => {
+    const update = staticDetails([scene[0], scene[1], scene[3], scene[4]]);
+    scene.forEach(freezeSceneryTransforms);
+    return update;
+  }, [scene]);
   // Probe the actual garden once for glass, enamel, spokes and brass.
   const probe = useMemo(() => {
     const target = new T.WebGLCubeRenderTarget(light ? 48 : 128, {
@@ -213,6 +215,9 @@ function World({
     ring = useRef(),
     dust = useRef(),
     trail = useRef();
+  React.useLayoutEffect(() => {
+    if (light) return installShadowCache(gl, scene, () => sun.current);
+  }, [gl, scene]);
   useFrame(({ camera, clock, gl, scene: world }, delta) => {
     gl.shadowMap.autoUpdate = false;
     // During a quiet solo view the static canopy and terrain share the existing
@@ -240,7 +245,7 @@ function World({
       g.lastRide = ride;
     }
     if (!g.loaded) {
-      scene[1].userData.update(camera);
+      scene[1].userData.update(camera, camera.position, null, true);
       gl.shadowMap.needsUpdate = false;
       sky.current.position.copy(probe.position);
       probe.update(gl, world);
@@ -357,6 +362,8 @@ function World({
     );
     camera.lookAt(p.x, h, p.z);
     person.body.visible = !eye;
+    person.updateBatch?.();
+    bike.updateBatch?.();
     trail.current.visible = !eye;
     if (!eye && g.view.pitch < -0.13) g.view.pitch = -0.13;
     const fov = eye
@@ -391,7 +398,16 @@ function World({
     // only, keeping the sun fixed in world space even at the garden boundary.
     sky.current.position.copy(camera.position);
     updateDetails(camera, world.fog.far, gl.domElement.height);
-    scene[1].userData.update(camera, p);
+    if (light && gl.shadowMap.needsUpdate) {
+      sun.current.updateMatrixWorld();
+      target.updateMatrixWorld();
+      sun.current.shadow.updateMatrices(sun.current, camera);
+    }
+    scene[1].userData.update(
+      camera,
+      p,
+      light ? sun.current.shadow.getFrustum() : null,
+    );
     dust.current.position.set(p.x, 2.6, p.z);
     trail.current.position.set(p.x, floor + 0.081, p.z);
   });

@@ -127,6 +127,7 @@ export function builder() {
         mat.customProgramCacheKey = () => key
       }
       const mesh = new T.InstancedMesh(shapes[key], mat, items.length)
+      mesh.userData.builderShape = key
       items.forEach(([m, c], i) => {
         mesh.setMatrixAt(i, m)
         mesh.setColorAt(i, c)

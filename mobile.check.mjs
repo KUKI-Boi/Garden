@@ -18,6 +18,7 @@ try {
       viewport: { width: 844, height: 390 },
       isMobile: true,
       hasTouch: true,
+      deviceScaleFactor: 3,
     });
     try {
       const errors = [];
@@ -53,11 +54,21 @@ try {
       await p.goto(
         server.resolvedUrls.local[0] + "?quality=low&localGarden=test",
       );
-      await p.getByPlaceholder("Daisy").fill("Rose");
+      await p.getByPlaceholder("Daisy").fill("Rose", { timeout: 90000 });
       await p.getByText("Enter garden").click();
       await p.getByText("Ride Bike").tap();
       await p.getByText("Ring Bell").waitFor();
       await p.waitForTimeout(1300);
+      console.log(
+        await p
+          .locator("canvas")
+          .first()
+          .evaluate((c) => ({
+            width: c.width,
+            height: c.height,
+            devicePixelRatio,
+          })),
+      );
       const run = () =>
         p.evaluate(async () => {
           const stamp = () => new Promise(requestAnimationFrame);

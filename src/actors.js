@@ -3,6 +3,7 @@ import { specimen } from "./specimens";
 import { builder, PI, sin, cos, tau } from "./models";
 import flowers from "./data/flowers.json";
 import * as T from "three";
+import { updateIndexedNormals } from "./renderMath";
 
 // Revolved tailoring profiles, with a little fullness around the seams.
 function profile(parent, color, points, depth = 1, folds = 0) {
@@ -428,6 +429,30 @@ export function gardener(ride, user) {
     angles,
     (a, i) => a + 0.035 * sin(3 * a + 5 * bands[i % rows].v),
   );
+  // The cloth equations are sums of a fixed vertex phase and a moving
+  // time/row phase. Precompute the former, keeping the very same folds and
+  // gusts while replacing thousands of per-frame trigonometric evaluations.
+  const waves = new Float64Array(cloth.count * 16);
+  for (let i = 0; i < cloth.count; i++) {
+    const v = bands[i % rows].v,
+      a = angles[i],
+      x = base[i * 3],
+      z = base[i * 3 + 2];
+    const phases = [
+      5 * a - 6 * v,
+      9 * a - 7 * v,
+      12 * folds[i] + 4 * v,
+      23 * folds[i] - 5 * v,
+      16 * a + 7 * v,
+      17 * x + 6 * z,
+      24 * x,
+      8 * x,
+    ];
+    for (let k = 0; k < phases.length; k++) {
+      waves[i * 16 + 2 * k] = sin(phases[k]);
+      waves[i * 16 + 2 * k + 1] = cos(phases[k]);
+    }
+  }
   cloth.setUsage(T.DynamicDrawUsage);
   skirt.geometry.attributes.normal.setUsage(T.DynamicDrawUsage);
   skirt.material.onBeforeCompile = (shader) => {
@@ -576,7 +601,24 @@ export function gardener(ride, user) {
       row.dz = T.MathUtils.lerp(panels[lo].z, panels[hi].z, u);
       row.bias = 0.108 * v * stride * sin(phase - 1.6 * v) + 0.19 * v * row.dx;
       row.knee = sin(phase - 0.31 * v);
+      row.s12 = sin(12 * row.bias);
+      row.c12 = cos(12 * row.bias);
+      row.s23 = sin(23 * row.bias);
+      row.c23 = cos(23 * row.bias);
     }
+    const g1s = sin(time * 3.9),
+      g1c = cos(time * 3.9),
+      g2s = sin(time * 5.1),
+      g2c = cos(time * 5.1),
+      ps = sin(2 * step),
+      pc = cos(2 * step),
+      f1s = sin(time * 2.8),
+      f1c = cos(time * 2.8),
+      f2s = sin(time * 1.91),
+      f2c = cos(time * 1.91),
+      ks = sin(phase),
+      kc = cos(phase),
+      walkDrop = 0.015 * stride * cos(phase * 2);
     for (let i = 0; i < cloth.count; i++) {
       const row = bands[i % rows];
       const { v, dx, dz, bias, flare } = row;
@@ -594,23 +636,23 @@ export function gardener(ride, user) {
         cloth.setXYZ(i, x * 1.23, 0.889 + h, -0.59 * v + z * (1 - 0.88 * v));
         continue;
       }
-      const azimuth = angles[i];
+      const w = i * 16;
       const gust =
-        sin(azimuth * 5 + time * 3.9 - 6 * v) +
-        0.51 * cos(azimuth * 9 + time * 5.1 - 7 * v);
+        waves[w] * g1c +
+        waves[w + 1] * g1s +
+        0.51 * (waves[w + 3] * g2c - waves[w + 2] * g2s);
       // Shear the bias of the cloth around each advancing knee.
-      const fold = folds[i] + bias;
       const pleats =
-        0.046 * v * sin(12 * fold + 4 * v) +
-        0.021 * sin(23 * fold - 5 * v) * v +
+        0.046 * v * (waves[w + 4] * row.c12 + waves[w + 5] * row.s12) +
+        0.021 * v * (waves[w + 6] * row.c23 + waves[w + 7] * row.s23) +
         v * (0.044 + 0.075 * stride) * gust +
-        0.04 * v * sin(16 * azimuth + 7 * v + 2 * step);
+        0.04 * v * (waves[w + 8] * pc + waves[w + 9] * ps);
       const knee = row.knee * influence[i];
       const flutter =
         v *
         v *
-        (0.011 * sin(time * 2.8 + x * 17 + 6 * z) +
-          0.007 * cos(24 * x - time * 1.91));
+        (0.011 * (waves[w + 10] * f1c + waves[w + 11] * f1s) +
+          0.007 * (waves[w + 13] * f2c + waves[w + 12] * f2s));
       if (plant) {
         const fall = Math.max(0, v - 0.62) * plant;
         cloth.setXYZ(
@@ -631,9 +673,7 @@ export function gardener(ride, user) {
           flutter,
         y +
           v * v * (0.008 + 0.013 * stride) * gust +
-          (ride
-            ? v * (0.086 - 0.14 * z + 0.047 * front * knee)
-            : 0.015 * v * stride * cos(phase * 2)),
+          (ride ? v * (0.086 - 0.14 * z + 0.047 * front * knee) : v * walkDrop),
         z * (1 + pleats) -
           x * bias +
           (ride
@@ -643,7 +683,7 @@ export function gardener(ride, user) {
               0.074 * flare * Math.max(0, z * 5) +
               0.052 * knee * v
             : 0.092 * stride * knee * v) +
-          0.022 * stride * v * sin(phase + 8 * x) +
+          0.022 * stride * v * (waves[w + 14] * kc + waves[w + 15] * ks) +
           flutter +
           dz * v * v,
       );
@@ -821,7 +861,7 @@ export function gardener(ride, user) {
       }
     }
     cloth.needsUpdate = true;
-    skirt.geometry.computeVertexNormals();
+    updateIndexedNormals(skirt.geometry);
 
     for (const grip of [hand, cupAnchor]) {
       grip.quaternion
