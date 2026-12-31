@@ -1,9 +1,9 @@
 import { staticDetails } from "./visibility";
-import { light } from "./quality";
+import { light, touchDevice, mobilePixelRatio } from "./quality";
 export { preparePortrait } from "./portrait";
 export { Viewer } from "./Viewer";
 import React, { useMemo, useRef } from "react";
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import { Sparkles, useTexture } from "@react-three/drei";
 import * as T from "three";
 import { contact } from "./nature";
@@ -20,15 +20,23 @@ import { pathDistance, floorHeight } from "./layout";
 import { simulate, axleHeight, inHouse } from "./session";
 import { Canvas } from "@react-three/fiber";
 export default function Scene(props) {
+  const [mobileDpr, setMobileDpr] = React.useState(() =>
+    mobilePixelRatio(innerWidth, innerHeight, devicePixelRatio),
+  );
+  React.useEffect(() => {
+    if (!touchDevice) return;
+    const resize = () =>
+      setMobileDpr(mobilePixelRatio(innerWidth, innerHeight, devicePixelRatio));
+    window.addEventListener("resize", resize);
+    return () => window.removeEventListener("resize", resize);
+  }, []);
   return (
     <Canvas
       frameloop={props.panel || !props.user ? "demand" : "always"}
       shadows="percentage"
-      dpr={
-        light ? 0.89 : [1, matchMedia("(pointer: coarse)").matches ? 1.2 : 1.5]
-      }
+      dpr={touchDevice ? mobileDpr : light ? 0.89 : [1, 1.5]}
       camera={{ fov: 49, near: 0.06, far: 340 }}
-      gl={{ antialias: light }}
+      gl={{ antialias: light || touchDevice }}
       onCreated={({ gl }) => {
         gl.toneMapping = T.ACESFilmicToneMapping;
         gl.toneMappingExposure = 1.16;
@@ -36,7 +44,7 @@ export default function Scene(props) {
       }}
     >
       <World {...props} />
-      {!light && <Optics />}
+      {!light && !touchDevice && <Optics />}
     </Canvas>
   );
 }
@@ -169,6 +177,12 @@ function World({
   season = 0,
 }) {
   const ground = useTexture("/ground.webp");
+  const gl = useThree((state) => state.gl);
+  React.useLayoutEffect(() => {
+    // Retain grass, stone and bark texture detail at grazing camera angles.
+    ground.anisotropy = Math.min(8, gl.capabilities.getMaxAnisotropy());
+    ground.needsUpdate = true;
+  }, [ground, gl]);
   const wind = useRef({ value: 0, season: { value: season } }).current;
   React.useLayoutEffect(() => {
     wind.season.value = season;

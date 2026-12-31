@@ -15,6 +15,7 @@ try {
         : { width: 1280, height: 720 },
       hasTouch: touch,
       isMobile: touch,
+      deviceScaleFactor: touch ? 3 : 1,
     });
     p.on("pageerror", (e) => errors.push(e.message));
     p.on("console", (e) => {
@@ -40,6 +41,24 @@ try {
     };
     await enter();
     await p.waitForSelector(".journal", { timeout: 45000 });
+    if (touch) {
+      const buffer = await p
+        .locator("canvas")
+        .first()
+        .evaluate((canvas) => ({
+          width: canvas.width,
+          height: canvas.height,
+          ratio: canvas.width / canvas.clientWidth,
+        }));
+      assert.ok(
+        buffer.ratio >= 2.4,
+        "High-DPI phones should render a sharp world",
+      );
+      assert.ok(
+        buffer.width * buffer.height <= 2_500_000,
+        "Mobile render buffer stays bounded",
+      );
+    }
     const snap = async (name) => {
       if (!process.env.SNAPSHOTS) return;
       await p.waitForTimeout(400);
