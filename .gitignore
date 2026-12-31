@@ -1,0 +1,14 @@
+node_modules/
+dist/
+*.log
+.vercel/
+.env
+.env.*
+!.env.example
+/.baseline-garden/
+/.before-*/
+/*.jpg
+/*.png
+/*.webp
+__pycache__/
+*.blend1

@@ -1,0 +1,356 @@
+.entrance {
+  background: #1d342659;
+  backdrop-filter: blur(4px);
+}
+.welcome,
+.craft {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 28px;
+  text-align: left;
+}
+.welcome {
+  width: min(692px, 97vw);
+  padding: 14px;
+  align-items: stretch;
+}
+.welcome form {
+  padding: 21px 20px 21px 0;
+}
+.welcome h1,
+.craft h1 {
+  margin: 9px 0 24px;
+}
+.welcome small,
+.craft small {
+  justify-content: flex-start;
+  letter-spacing: 1.8px;
+  font-size: 11px;
+  color: #966046;
+}
+.portrait,
+.arrangement {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 19px;
+  background: radial-gradient(ellipse at 60% 18%, #fbefc3 2%, #d2dcbb 52%, #899f75);
+  overflow: hidden;
+}
+.portrait canvas {
+  cursor: grab;
+  position: absolute;
+  bottom: 0;
+  width: 132% !important;
+  height: auto !important;
+}
+.halo {
+  position: absolute;
+  inset: 18px;
+  border: 1px solid #fff8cd;
+  border-radius: 160px 160px 12px 12px;
+}
+.portrait span {
+  position: absolute;
+  bottom: 14px;
+  font-size: 12px;
+  color: white;
+  background: #253c29b0;
+  border-radius: 50px;
+  padding: 5px 14px;
+  pointer-events: none;
+}
+.welcome label,
+.craft label,
+legend {
+  display: block;
+  font: 800 14px Nunito;
+  padding: 0;
+}
+input {
+  font: 600 16px Nunito;
+  color: #294936;
+  background: #fffefb;
+  border: 1px solid #d9d6be;
+  border-radius: 13px;
+  padding: 10px 14px;
+  margin: 6px 0;
+  width: 100%;
+  user-select: text;
+}
+input:focus-visible {
+  outline: 2px solid #839c76;
+}
+fieldset {
+  border: 0;
+  padding: 0;
+  margin: 14px 0;
+  min-width: 0;
+}
+.swatches,
+.papers,
+.stems {
+  display: flex;
+  gap: 10px;
+  margin-top: 8px;
+  flex-wrap: wrap;
+  padding: 3px;
+}
+.swatches button {
+  width: 33px;
+  height: 33px;
+  border: 2px solid #fffbf1;
+  box-shadow: 0 0 0 1px #293c291a;
+}
+.swatches [aria-pressed='true'],
+.papers [aria-pressed='true'],
+.stems [aria-pressed='true'] {
+  outline: 2px solid #315941;
+  outline-offset: 1px;
+}
+.primary,
+.invite {
+  background: #254c39;
+  color: #fffced;
+  padding: 12px 16px;
+  font-weight: 800;
+}
+.primary {
+  width: 100%;
+  margin: 21px 0 4px;
+  box-shadow: none;
+}
+.invite,
+.emotes,
+.offline {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  top: var(--edge);
+}
+.invite {
+  white-space: nowrap;
+  border: 2px solid #fffbe9;
+}
+.invite:enabled:is(:hover, :active) {
+  transform: translate(-50%, -2px);
+}
+.invite b {
+  border-left: 1px solid #fff5;
+  padding-left: 9px;
+}
+.offline {
+  top: calc(var(--edge) + 53px);
+  font-size: 12px;
+  background: #fffbec;
+  padding: 3px 12px;
+  border-radius: 16px;
+}
+.emotes {
+  bottom: var(--edge);
+  top: auto;
+  display: flex;
+  background: var(--paper);
+  border-radius: 40px;
+  padding: 4px 8px;
+  box-shadow: 0 3px 12px #14251933;
+}
+.emotes button {
+  box-shadow: none;
+  background: none;
+  width: 41px;
+  height: 40px;
+  border: none;
+}
+.emotes button:hover {
+  background: #e6eace;
+}
+.emotes button:nth-child(2) {
+  color: #b44b63;
+}
+.emotes button:nth-child(3) {
+  color: #ab7620;
+}
+button:disabled {
+  opacity: 0.56;
+  cursor: default;
+}
+section.workshop {
+  width: min(795px, 96vw);
+}
+.craft .link {
+  margin-top: 10px;
+}
+.arrangement {
+  background: radial-gradient(#fff, #e6ebd6);
+  margin: 0 0 14px;
+  height: 265px;
+}
+.stems {
+  max-height: 156px;
+  overflow: auto;
+  gap: 8px;
+}
+.stems button,
+.papers button {
+  border-radius: 12px;
+  box-shadow: none;
+  background: #edf0db;
+  padding: 2px;
+  position: relative;
+}
+.stems svg {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  background: #244c38;
+  color: white;
+  border-radius: 50%;
+}
+.papers button {
+  padding: 7px 12px;
+  font-size: 14px;
+}
+.papers button:nth-child(1) {
+  background: #e1c69f;
+}
+.papers button:nth-child(3) {
+  background: #f7d3ce;
+}
+.craft p {
+  font-size: 14px;
+  margin: 6px 0;
+}
+.emoteFlash {
+  position: absolute;
+  pointer-events: none;
+  left: 50%;
+  top: 26%;
+  font: 800 22px Nunito;
+  animation: floatUp 2.4s both;
+  filter: drop-shadow(0 2px 6px #3324);
+  color: #fff;
+}
+@keyframes floatUp {
+  from {
+    transform: translate(-50%, 20px);
+    opacity: 0;
+  }
+  20%,
+  72% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translate(-50%, -60px);
+  }
+}
+@media (max-width: 1250px) {
+  .guide {
+    display: none;
+  }
+}
+@media (max-height: 550px), (max-width: 800px) {
+  .welcome {
+    width: min(610px, 96vw);
+    gap: 18px;
+    padding: 9px;
+  }
+  .welcome form {
+    padding: 5px 7px 5px 0;
+  }
+  .welcome h1,
+  .craft h1 {
+    margin: 5px 0;
+  }
+  .welcome fieldset,
+  .craft fieldset {
+    margin: 6px 0;
+  }
+  .welcome input {
+    padding: 5px 9px;
+    margin: 3px 0;
+  }
+  .swatches {
+    margin-top: 2px;
+    gap: 6px;
+  }
+  .swatches button {
+    width: 28px;
+    height: 28px;
+  }
+  .primary {
+    margin: 6px 0 0;
+    padding: 8px;
+  }
+  .invite {
+    font-size: 13px;
+    padding: 8px 10px;
+  }
+  .emotes {
+    padding: 2px 4px;
+  }
+  .emotes button {
+    width: 36px;
+    height: 35px;
+  }
+  .craft {
+    gap: 18px;
+  }
+  .arrangement {
+    height: 176px;
+  }
+  .arrangement canvas {
+    width: 200px !important;
+    height: auto !important;
+  }
+  .actions .action {
+    padding: 8px 12px;
+  }
+}
+@media (max-width: 735px) {
+  .journal {
+    font-size: 0;
+    gap: 0;
+  }
+  .journal span:last-child {
+    font-size: 13px;
+    padding-left: 6px;
+  }
+  .invite {
+    left: 45%;
+  }
+  .tools {
+    gap: 4px;
+  }
+  .tools button {
+    width: 36px;
+    height: 36px;
+  }
+}
+@media (max-width: 560px) {
+  .welcome,
+  .craft {
+    grid-template-columns: 1fr;
+  }
+  .portrait {
+    min-height: 222px;
+  }
+  .portrait canvas {
+    max-width: 290px;
+  }
+  .welcome form {
+    padding: 12px;
+  }
+}
+@media (max-height: 340px) {
+  .actions {
+    gap: 3px;
+  }
+  .actions .action {
+    font-size: 13px;
+    padding: 4px 10px;
+  }
+}
