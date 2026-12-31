@@ -93,7 +93,7 @@ function Label({ text, wood = false, large = false }) {
   useEffect(() => () => texture.dispose(), [texture])
   if (wood)
     return (
-      <mesh position={[0, 0.405, 0.024]}>
+      <mesh position={[0, 0.405, 0.028]}>
         <planeGeometry args={[0.79, 0.194]} />
         <meshBasicMaterial map={texture} />
       </mesh>
@@ -227,7 +227,8 @@ function Sprout({ seed }) {
         <meshLambertMaterial side={T.DoubleSide} vertexColors />
       </mesh>
       <group ref={sign} position={[0.68, 0, 0]}>
-        <mesh position={[0, 0.21, 0]} castShadow>
+        {/* The post overlaps the back of the board, never its printed face. */}
+        <mesh position={[0, 0.21, -0.041]} castShadow>
           <boxGeometry args={[0.049, 0.48, 0.048]} />
           <meshStandardMaterial color="#835737" />
         </mesh>
